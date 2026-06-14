@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/tpt-nz/tpt-marketplace-nz/internal/models"
@@ -51,6 +52,7 @@ func (s *ListingService) CreateListing(ctx context.Context, identity *realme.Ide
 		sellerName = "Verified User"
 	}
 
+	expiresAt := time.Now().UTC().Add(90 * 24 * time.Hour)
 	listing := &models.Listing{
 		UserID:         identity.FLT,
 		Title:          req.Title,
@@ -68,6 +70,8 @@ func (s *ListingService) CreateListing(ctx context.Context, identity *realme.Ide
 		IsHighValue:    isHighValue,
 		ContactPhone:   req.ContactPhone,
 		ContactEmail:   req.ContactEmail,
+		ExpiresAt:      &expiresAt,
+		Metadata:       req.Metadata,
 	}
 
 	if listing.Currency == "" {
@@ -160,6 +164,7 @@ func (s *ListingService) UpdateListing(ctx context.Context, identity *realme.Ide
 	listing.Images = req.Images
 	listing.ContactPhone = req.ContactPhone
 	listing.ContactEmail = req.ContactEmail
+	listing.Metadata = req.Metadata
 
 	if err := s.repo.UpdateListing(ctx, listing); err != nil {
 		return nil, fmt.Errorf("listing: update: %w", err)

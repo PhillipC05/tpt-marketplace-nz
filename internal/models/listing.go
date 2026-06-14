@@ -7,6 +7,21 @@ import (
 	"github.com/google/uuid"
 )
 
+// Favorite represents a user's saved listing.
+type Favorite struct {
+	UserFLT   string    `json:"userFlt"`
+	ListingID uuid.UUID `json:"listingId"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// SellerReputation holds aggregated review stats for a seller.
+type SellerReputation struct {
+	SellerFLT   string  `json:"sellerFlt"`
+	SellerName  string  `json:"sellerName"`
+	ReviewCount int     `json:"reviewCount"`
+	AvgRating   float64 `json:"avgRating"`
+}
+
 // ListingStatus represents the lifecycle state of a marketplace listing.
 type ListingStatus string
 
@@ -56,10 +71,12 @@ type Listing struct {
 	SellerVerified  bool          `json:"sellerVerified"` // RealMe verified identity
 	SellerFLT       string        `json:"sellerFlt,omitempty"`
 	IsHighValue     bool          `json:"isHighValue"` // Requires verified identity
-	ContactPhone    string        `json:"contactPhone,omitempty"`
-	ContactEmail    string        `json:"contactEmail,omitempty"`
-	CreatedAt       time.Time     `json:"createdAt"`
-	UpdatedAt       time.Time     `json:"updatedAt"`
+	ContactPhone    string                 `json:"contactPhone,omitempty"`
+	ContactEmail    string                 `json:"contactEmail,omitempty"`
+	ExpiresAt       *time.Time             `json:"expiresAt,omitempty"`
+	Metadata        map[string]interface{} `json:"metadata,omitempty"`
+	CreatedAt       time.Time              `json:"createdAt"`
+	UpdatedAt       time.Time              `json:"updatedAt"`
 }
 
 // Message represents a private message between two verified users about a listing.
@@ -106,8 +123,9 @@ type ListingRequest struct {
 	Location     string   `json:"location,omitempty"`
 	Region       string   `json:"region,omitempty"`
 	Images       []string `json:"images,omitempty"`
-	ContactPhone string   `json:"contactPhone,omitempty"`
-	ContactEmail string   `json:"contactEmail,omitempty"`
+	ContactPhone string                 `json:"contactPhone,omitempty"`
+	ContactEmail string                 `json:"contactEmail,omitempty"`
+	Metadata     map[string]interface{} `json:"metadata,omitempty"`
 }
 
 // MessageRequest is the payload for POST /messages.

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/tpt-nz/tpt-marketplace-nz/internal/hub"
 	"github.com/tpt-nz/tpt-marketplace-nz/internal/models"
 	"github.com/tpt-nz/tpt-marketplace-nz/internal/repository"
 	"github.com/tpt-nz/realme-go"
@@ -15,13 +16,15 @@ import (
 // MessagingService handles private messaging between verified users.
 type MessagingService struct {
 	repo   *repository.ListingRepository
+	hub    *hub.Hub
 	logger *slog.Logger
 }
 
 // NewMessagingService creates a new messaging service.
-func NewMessagingService(repo *repository.ListingRepository, logger *slog.Logger) *MessagingService {
+func NewMessagingService(repo *repository.ListingRepository, h *hub.Hub, logger *slog.Logger) *MessagingService {
 	return &MessagingService{
 		repo:   repo,
+		hub:    h,
 		logger: logger.With("service", "messaging"),
 	}
 }
@@ -73,6 +76,11 @@ func (s *MessagingService) SendMessage(ctx context.Context, identity *realme.Ide
 		"listingId", req.ListingID,
 		"senderId", identity.FLT,
 	)
+
+	// Push SSE notification to the receiver.
+	if s.hub != nil {
+		s.hub.Notify(req.ReceiverID, hub.Event{Type: "new_message", Data: message})
+	}
 
 	return message, nil
 }

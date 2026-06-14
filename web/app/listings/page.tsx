@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import dynamic from "next/dynamic";
 import ListingCard from "../../components/ListingCard";
 import { API } from "@/lib/api";
 import { CATEGORIES } from "@/lib/categories";
+
+const NzMap = dynamic(() => import("@/components/NzMap"), { ssr: false });
 
 const NZ_REGIONS = [
   "Northland", "Auckland", "Waikato", "Bay of Plenty", "Gisborne",
@@ -23,7 +26,17 @@ export default function ListingsPage() {
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [page, setPage] = useState(1);
+  const [showMap, setShowMap] = useState(false);
+  const [favoritedIds, setFavoritedIds] = useState<Set<string>>(new Set());
   const limit = 20;
+
+  // Load user's favorites once on mount so we can show hearts
+  useEffect(() => {
+    fetch(API + "/favorites", { credentials: "include" })
+      .then((r) => r.ok ? r.json() : { items: [] })
+      .then((d) => setFavoritedIds(new Set((d.items || []).map((l: any) => l.id))))
+      .catch(() => {});
+  }, []);
 
   // Debounce search text so we don't fire on every keystroke
   useEffect(() => {
@@ -58,6 +71,26 @@ export default function ListingsPage() {
     fetchListings();
   }, [fetchListings]);
 
+  const toggleFavorite = async (listingId: string) => {
+    try {
+      await fetch(API + "/favorites/" + listingId, { method: "POST", credentials: "include" });
+      setFavoritedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(listingId)) next.delete(listingId);
+        else next.add(listingId);
+        return next;
+      });
+    } catch {
+      // Ignore
+    }
+  };
+
+  // Build region → count map from current results for the map
+  const regionCounts: Record<string, number> = {};
+  listings.forEach((l) => {
+    if (l.region) regionCounts[l.region] = (regionCounts[l.region] || 0) + 1;
+  });
+
   // Reset to page 1 when any filter changes
   const setFilter = (setter: (v: string) => void) => (v: string) => {
     setter(v);
@@ -68,7 +101,44 @@ export default function ListingsPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: "28px", marginBottom: "20px" }}>Browse Listings</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+        <h1 style={{ fontSize: "28px", margin: 0 }}>Browse Listings</h1>
+        <button
+          onClick={() => setShowMap((v) => !v)}
+          style={{
+            padding: "8px 16px",
+            border: "1px solid #e2e8f0",
+            borderRadius: "6px",
+            background: showMap ? "#22543d" : "white",
+            color: showMap ? "white" : "#4a5568",
+            cursor: "pointer",
+            fontSize: "14px",
+          }}
+        >
+          {showMap ? "Hide Map" : "Map View"}
+        </button>
+      </div>
+
+      {showMap && (
+        <div style={{ marginBottom: "24px" }}>
+          <NzMap
+            regionCounts={regionCounts}
+            selectedRegion={selectedRegion}
+            onSelectRegion={(r) => { setSelectedRegion(r); setPage(1); }}
+          />
+          {selectedRegion && (
+            <p style={{ fontSize: "13px", color: "#718096", marginTop: "8px" }}>
+              Showing listings in <strong>{selectedRegion}</strong> —{" "}
+              <button
+                onClick={() => { setSelectedRegion(""); setPage(1); }}
+                style={{ background: "none", border: "none", color: "#22543d", cursor: "pointer", padding: 0, textDecoration: "underline", fontSize: "13px" }}
+              >
+                clear
+              </button>
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Search and Filters */}
       <div style={{
@@ -201,7 +271,12 @@ export default function ListingsPage() {
             gap: "20px",
           }}>
             {listings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                isFavorited={favoritedIds.has(listing.id)}
+                onToggleFavorite={toggleFavorite}
+              />
             ))}
           </div>
 

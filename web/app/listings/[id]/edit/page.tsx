@@ -25,6 +25,8 @@ export default function EditListingPage({ params }: { params: { id: string } }) 
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [imageUrls, setImageUrls] = useState<string[]>([""]);
+  const [category, setCategory] = useState("");
+  const [metadata, setMetadata] = useState<Record<string, string>>({});
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -51,6 +53,8 @@ export default function EditListingPage({ params }: { params: { id: string } }) 
       setContactPhone(l.contactPhone || "");
       setContactEmail(l.contactEmail || "");
       setImageUrls(l.images?.length > 0 ? l.images : [""]);
+      setCategory(l.category || "");
+      setMetadata(l.metadata || {});
     } catch {
       setNotFound(true);
     } finally {
@@ -97,6 +101,7 @@ export default function EditListingPage({ params }: { params: { id: string } }) 
           contactPhone: contactPhone || undefined,
           contactEmail: contactEmail || undefined,
           images,
+          metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
         }),
       });
 
@@ -181,6 +186,61 @@ export default function EditListingPage({ params }: { params: { id: string } }) 
             {description.length}/5000
           </div>
         </div>
+
+        {/* Category-specific metadata (read-only category, editable details) */}
+        {category === "vehicles" && (
+          <div style={{ background: "#f7fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "16px", marginBottom: "16px" }}>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: "#4a5568", marginBottom: "12px" }}>Vehicle Details</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              {[["make","Make","e.g. Toyota"],["model","Model","e.g. Corolla"],["year","Year","e.g. 2020"],["odometer","Odometer (km)","e.g. 50000"]].map(([k,l,p]) => (
+                <div key={k}>
+                  <label style={{ ...labelStyle, fontWeight: 400 }}>{l}</label>
+                  <input type={k === "year" || k === "odometer" ? "number" : "text"} value={metadata[k] || ""} onChange={(e) => setMetadata((prev) => ({ ...prev, [k]: e.target.value }))} placeholder={p} style={inputStyle} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {category === "property" && (
+          <div style={{ background: "#f7fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "16px", marginBottom: "16px" }}>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: "#4a5568", marginBottom: "12px" }}>Property Details</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div>
+                <label style={{ ...labelStyle, fontWeight: 400 }}>Property Type</label>
+                <select value={metadata.propertyType || ""} onChange={(e) => setMetadata((prev) => ({ ...prev, propertyType: e.target.value }))} style={{ ...inputStyle, background: "white" }}>
+                  <option value="">Select type</option>
+                  {["House","Apartment","Section","Commercial","Rural"].map(t => <option key={t} value={t.toLowerCase()}>{t}</option>)}
+                </select>
+              </div>
+              {[["bedrooms","Bedrooms"],["bathrooms","Bathrooms"],["landArea","Land Area (sqm)"]].map(([k,l]) => (
+                <div key={k}>
+                  <label style={{ ...labelStyle, fontWeight: 400 }}>{l}</label>
+                  <input type="number" value={metadata[k] || ""} onChange={(e) => setMetadata((prev) => ({ ...prev, [k]: e.target.value }))} style={inputStyle} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {category === "services" && (
+          <div style={{ background: "#f7fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "16px", marginBottom: "16px" }}>
+            <div style={{ fontSize: "13px", fontWeight: 600, color: "#4a5568", marginBottom: "12px" }}>Service Details</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div>
+                <label style={{ ...labelStyle, fontWeight: 400 }}>Service Type</label>
+                <input type="text" value={metadata.serviceType || ""} onChange={(e) => setMetadata((prev) => ({ ...prev, serviceType: e.target.value }))} placeholder="e.g. Lawn mowing" style={inputStyle} />
+              </div>
+              <div>
+                <label style={{ ...labelStyle, fontWeight: 400 }}>Availability</label>
+                <select value={metadata.availability || ""} onChange={(e) => setMetadata((prev) => ({ ...prev, availability: e.target.value }))} style={{ ...inputStyle, background: "white" }}>
+                  <option value="">Select</option>
+                  <option value="ongoing">Ongoing</option>
+                  <option value="one-time">One-time</option>
+                  <option value="flexible">Flexible</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
           <div>

@@ -61,6 +61,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <a href="/my-listings" style={{ color: "#c6f6d5", textDecoration: "none", fontSize: "14px" }}>
                   My Listings
                 </a>
+                <a href="/favorites" style={{ color: "#c6f6d5", textDecoration: "none", fontSize: "14px" }}>
+                  Saved
+                </a>
                 <span style={{ color: "#c6f6d5", fontSize: "14px", display: "flex", alignItems: "center", gap: "4px" }}>
                   {identity.isVerified && <span title="RealMe Verified">✓</span>}
                   {identity.fullName || "Logged in"}

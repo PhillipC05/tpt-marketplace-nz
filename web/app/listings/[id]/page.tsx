@@ -21,6 +21,7 @@ interface Listing {
   isHighValue: boolean;
   contactPhone: string;
   contactEmail: string;
+  metadata?: Record<string, string>;
   createdAt: string;
   updatedAt: string;
 }
@@ -35,11 +36,17 @@ interface Review {
   createdAt: string;
 }
 
+interface Reputation {
+  reviewCount: number;
+  avgRating: number;
+}
+
 export default function ListingDetailPage({ params }: { params: { id: string } }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUserFlt, setCurrentUserFlt] = useState<string | null>(null);
+  const [reputation, setReputation] = useState<Reputation | null>(null);
 
   // Message state
   const [messageBody, setMessageBody] = useState("");
@@ -76,8 +83,18 @@ export default function ListingDetailPage({ params }: { params: { id: string } }
       const res = await fetch(API + "/listings/" + params.id);
       if (!res.ok) throw new Error("not found");
       const data = await res.json();
-      setListing(data.listing || null);
+      const l = data.listing || null;
+      setListing(l);
       setReviews(data.reviews || []);
+      // Fetch seller reputation once we know the seller FLT
+      if (l?.sellerFlt) {
+        fetch(API + "/sellers/" + l.sellerFlt + "/reputation")
+          .then((r) => r.json())
+          .then((rep) => {
+            if (rep.reviewCount > 0) setReputation(rep);
+          })
+          .catch(() => {});
+      }
     } catch (err) {
       console.error("Failed to fetch listing:", err);
     } finally {
@@ -223,6 +240,14 @@ export default function ListingDetailPage({ params }: { params: { id: string } }
               isHighValue={listing.isHighValue}
               sellerName={listing.sellerName}
             />
+            {reputation && reputation.reviewCount > 0 && (
+              <div style={{ marginTop: "8px", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "#718096" }}>
+                <span style={{ color: "#ecc94b", letterSpacing: "-1px" }}>
+                  {"★".repeat(Math.round(reputation.avgRating))}{"☆".repeat(5 - Math.round(reputation.avgRating))}
+                </span>
+                <span><strong style={{ color: "#4a5568" }}>{reputation.avgRating.toFixed(1)}</strong> ({reputation.reviewCount} review{reputation.reviewCount !== 1 ? "s" : ""})</span>
+              </div>
+            )}
           </div>
 
           {listing.location && (
@@ -234,6 +259,23 @@ export default function ListingDetailPage({ params }: { params: { id: string } }
           <p style={{ fontSize: "15px", lineHeight: "1.6", color: "#4a5568", marginBottom: "24px", whiteSpace: "pre-wrap" }}>
             {listing.description}
           </p>
+
+          {/* Category-specific metadata display */}
+          {listing.metadata && Object.keys(listing.metadata).length > 0 && (
+            <div style={{ background: "#f7fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "14px 16px", marginBottom: "20px" }}>
+              <div style={{ fontSize: "12px", fontWeight: 600, color: "#718096", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "10px" }}>
+                {listing.category === "vehicles" ? "Vehicle Details" : listing.category === "property" ? "Property Details" : "Service Details"}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: "8px 16px" }}>
+                {Object.entries(listing.metadata).filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k}>
+                    <div style={{ fontSize: "11px", color: "#a0aec0", textTransform: "capitalize" }}>{k.replace(/([A-Z])/g, " $1")}</div>
+                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#4a5568" }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {listing.isHighValue && (
             <div style={{ background: "#f0fff4", border: "1px solid #c6f6d5", borderRadius: "8px", padding: "12px 16px", marginBottom: "20px", fontSize: "13px", color: "#22543d" }}>

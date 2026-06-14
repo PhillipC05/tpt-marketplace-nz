@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { getCategoryIcon } from "@/lib/categories";
 
 interface Listing {
@@ -19,7 +20,16 @@ interface Listing {
   createdAt: string;
 }
 
-export default function ListingCard({ listing }: { listing: Listing }) {
+interface Props {
+  listing: Listing;
+  isFavorited?: boolean;
+  onToggleFavorite?: (listingId: string) => void;
+}
+
+export default function ListingCard({ listing, isFavorited = false, onToggleFavorite }: Props) {
+  const [favorited, setFavorited] = useState(isFavorited);
+  const [toggling, setToggling] = useState(false);
+
   const formatPrice = (price: number, currency: string) => {
     if (!price || price === 0) return "Price not specified";
     if (currency === "NZD") return "$" + price.toLocaleString("en-NZ");
@@ -38,6 +48,16 @@ export default function ListingCard({ listing }: { listing: Listing }) {
     return Math.floor(diffDays / 30) + " months ago";
   };
 
+  const handleHeartClick = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (toggling || !onToggleFavorite) return;
+    setToggling(true);
+    setFavorited((prev) => !prev);
+    await onToggleFavorite(listing.id);
+    setToggling(false);
+  };
+
   const hasImage = listing.images?.length > 0;
 
   return (
@@ -52,6 +72,7 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         textDecoration: "none",
         color: "inherit",
         transition: "box-shadow 0.2s",
+        position: "relative",
       }}
       onMouseOver={(e) => (e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.1)")}
       onMouseOut={(e) => (e.currentTarget.style.boxShadow = "none")}
@@ -64,11 +85,37 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         justifyContent: "center",
         fontSize: "48px",
         color: "#a0aec0",
+        position: "relative",
       }}>
         {hasImage ? (
           <img src={listing.images[0]} alt={listing.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         ) : (
           getCategoryIcon(listing.category)
+        )}
+        {onToggleFavorite && (
+          <button
+            onClick={handleHeartClick}
+            title={favorited ? "Remove from saved" : "Save listing"}
+            style={{
+              position: "absolute",
+              top: "8px",
+              right: "8px",
+              background: "rgba(255,255,255,0.9)",
+              border: "none",
+              borderRadius: "50%",
+              width: "32px",
+              height: "32px",
+              cursor: "pointer",
+              fontSize: "16px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transition: "transform 0.1s",
+              opacity: toggling ? 0.5 : 1,
+            }}
+          >
+            {favorited ? "❤️" : "🤍"}
+          </button>
         )}
       </div>
       <div style={{ padding: "16px" }}>

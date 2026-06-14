@@ -1,3 +1,5 @@
+"use client";
+
 import { CATEGORIES } from "@/lib/categories";
 
 export default function HomePage() {

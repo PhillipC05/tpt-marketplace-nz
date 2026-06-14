@@ -1,4 +1,4 @@
-﻿// Package repository provides database access for marketplace listings, messages, and reviews.
+// Package repository provides database access for marketplace listings, messages, and reviews.
 package repository
 
 import (
@@ -42,22 +42,27 @@ func (r *ListingRepository) CreateListing(ctx context.Context, l *models.Listing
 		return fmt.Errorf("listing_repo: marshal images: %w", err)
 	}
 
+	metadataJSON, err := json.Marshal(l.Metadata)
+	if err != nil {
+		return fmt.Errorf("listing_repo: marshal metadata: %w", err)
+	}
+
 	query := `
 		INSERT INTO listings (
 			id, user_id, title, description, category, price, currency,
 			location, region, images, status, seller_name, seller_verified,
 			seller_flt, is_high_value, contact_phone, contact_email,
-			created_at, updated_at
+			expires_at, metadata, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-			$14, $15, $16, $17, $18, $19
+			$14, $15, $16, $17, $18, $19, $20, $21
 		)`
 
 	_, err = r.pool.Exec(ctx, query,
 		l.ID, l.UserID, l.Title, l.Description, l.Category, l.Price, l.Currency,
 		l.Location, l.Region, string(imagesJSON), l.Status, l.SellerName, l.SellerVerified,
 		l.SellerFLT, l.IsHighValue, l.ContactPhone, l.ContactEmail,
-		l.CreatedAt, l.UpdatedAt,
+		l.ExpiresAt, string(metadataJSON), l.CreatedAt, l.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("listing_repo: create: %w", err)
@@ -71,16 +76,16 @@ func (r *ListingRepository) GetListingByID(ctx context.Context, id uuid.UUID) (*
 		SELECT id, user_id, title, description, category, price, currency,
 			location, region, images, status, seller_name, seller_verified,
 			seller_flt, is_high_value, contact_phone, contact_email,
-			created_at, updated_at
+			expires_at, metadata, created_at, updated_at
 		FROM listings WHERE id = $1`
 
 	l := &models.Listing{}
-	var imagesJSON string
+	var imagesJSON, metadataJSON string
 	err := r.pool.QueryRow(ctx, query, id).Scan(
 		&l.ID, &l.UserID, &l.Title, &l.Description, &l.Category, &l.Price, &l.Currency,
 		&l.Location, &l.Region, &imagesJSON, &l.Status, &l.SellerName, &l.SellerVerified,
 		&l.SellerFLT, &l.IsHighValue, &l.ContactPhone, &l.ContactEmail,
-		&l.CreatedAt, &l.UpdatedAt,
+		&l.ExpiresAt, &metadataJSON, &l.CreatedAt, &l.UpdatedAt,
 	)
 	if err != nil {
 		if err == pgx.ErrNoRows {
@@ -90,6 +95,9 @@ func (r *ListingRepository) GetListingByID(ctx context.Context, id uuid.UUID) (*
 	}
 	if imagesJSON != "" {
 		_ = json.Unmarshal([]byte(imagesJSON), &l.Images)
+	}
+	if metadataJSON != "" && metadataJSON != "{}" {
+		_ = json.Unmarshal([]byte(metadataJSON), &l.Metadata)
 	}
 	return l, nil
 }
@@ -152,7 +160,7 @@ func (r *ListingRepository) SearchListings(ctx context.Context, q string, catego
 		SELECT id, user_id, title, description, category, price, currency,
 			location, region, images, status, seller_name, seller_verified,
 			seller_flt, is_high_value, contact_phone, contact_email,
-			created_at, updated_at
+			expires_at, metadata, created_at, updated_at
 		FROM listings %s
 		ORDER BY created_at DESC
 		LIMIT $%d OFFSET $%d`, whereClause, argIdx, argIdx+1)
@@ -165,25 +173,9 @@ func (r *ListingRepository) SearchListings(ctx context.Context, q string, catego
 	}
 	defer rows.Close()
 
-	var listings []models.Listing
-	for rows.Next() {
-		var l models.Listing
-		var imagesJSON string
-		if err := rows.Scan(
-			&l.ID, &l.UserID, &l.Title, &l.Description, &l.Category, &l.Price, &l.Currency,
-			&l.Location, &l.Region, &imagesJSON, &l.Status, &l.SellerName, &l.SellerVerified,
-			&l.SellerFLT, &l.IsHighValue, &l.ContactPhone, &l.ContactEmail,
-			&l.CreatedAt, &l.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("listing_repo: scan: %w", err)
-		}
-		if imagesJSON != "" {
-			_ = json.Unmarshal([]byte(imagesJSON), &l.Images)
-		}
-		listings = append(listings, l)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("listing_repo: rows: %w", err)
+	listings, err := scanListings(rows)
+	if err != nil {
+		return nil, err
 	}
 
 	return &models.ListingSearchResult{
@@ -200,7 +192,7 @@ func (r *ListingRepository) GetListingsByUserID(ctx context.Context, userID stri
 		SELECT id, user_id, title, description, category, price, currency,
 			location, region, images, status, seller_name, seller_verified,
 			seller_flt, is_high_value, contact_phone, contact_email,
-			created_at, updated_at
+			expires_at, metadata, created_at, updated_at
 		FROM listings WHERE user_id = $1 ORDER BY created_at DESC`
 
 	rows, err := r.pool.Query(ctx, query, userID)
@@ -209,24 +201,7 @@ func (r *ListingRepository) GetListingsByUserID(ctx context.Context, userID stri
 	}
 	defer rows.Close()
 
-	var listings []models.Listing
-	for rows.Next() {
-		var l models.Listing
-		var imagesJSON string
-		if err := rows.Scan(
-			&l.ID, &l.UserID, &l.Title, &l.Description, &l.Category, &l.Price, &l.Currency,
-			&l.Location, &l.Region, &imagesJSON, &l.Status, &l.SellerName, &l.SellerVerified,
-			&l.SellerFLT, &l.IsHighValue, &l.ContactPhone, &l.ContactEmail,
-			&l.CreatedAt, &l.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("listing_repo: scan: %w", err)
-		}
-		if imagesJSON != "" {
-			_ = json.Unmarshal([]byte(imagesJSON), &l.Images)
-		}
-		listings = append(listings, l)
-	}
-	return listings, rows.Err()
+	return scanListings(rows)
 }
 
 // UpdateListingStatus updates a listing's status.
@@ -248,17 +223,24 @@ func (r *ListingRepository) UpdateListing(ctx context.Context, l *models.Listing
 		return fmt.Errorf("listing_repo: marshal images: %w", err)
 	}
 
+	metadataJSON, err := json.Marshal(l.Metadata)
+	if err != nil {
+		return fmt.Errorf("listing_repo: marshal metadata: %w", err)
+	}
+
 	query := `
 		UPDATE listings SET
 			title = $1, description = $2, price = $3, currency = $4,
 			location = $5, region = $6, images = $7,
-			contact_phone = $8, contact_email = $9, updated_at = $10
-		WHERE id = $11 AND user_id = $12`
+			contact_phone = $8, contact_email = $9,
+			metadata = $10, updated_at = $11
+		WHERE id = $12 AND user_id = $13`
 
 	tag, err := r.pool.Exec(ctx, query,
 		l.Title, l.Description, l.Price, l.Currency,
 		l.Location, l.Region, string(imagesJSON),
-		l.ContactPhone, l.ContactEmail, l.UpdatedAt,
+		l.ContactPhone, l.ContactEmail,
+		string(metadataJSON), l.UpdatedAt,
 		l.ID, l.UserID,
 	)
 	if err != nil {
@@ -306,7 +288,7 @@ func (r *ListingRepository) CreateMessage(ctx context.Context, m *models.Message
 	return nil
 }
 
-// GetMessagesByUser retrieves all messages for a user's inbox (grouped by conversation).
+// GetInboxByUserID retrieves all messages for a user's inbox (grouped by conversation).
 func (r *ListingRepository) GetInboxByUserID(ctx context.Context, userID string) (*models.InboxResult, error) {
 	query := `
 		SELECT m.listing_id, l.title,
@@ -474,4 +456,32 @@ func (r *ListingRepository) GetCategories(ctx context.Context) ([]string, error)
 		categories = append(categories, cat)
 	}
 	return categories, rows.Err()
+}
+
+// --- Helpers ---
+
+// scanListings scans rows from any listing SELECT that includes all standard columns
+// (id … updated_at, with expires_at and metadata included).
+func scanListings(rows pgx.Rows) ([]models.Listing, error) {
+	var listings []models.Listing
+	for rows.Next() {
+		var l models.Listing
+		var imagesJSON, metadataJSON string
+		if err := rows.Scan(
+			&l.ID, &l.UserID, &l.Title, &l.Description, &l.Category, &l.Price, &l.Currency,
+			&l.Location, &l.Region, &imagesJSON, &l.Status, &l.SellerName, &l.SellerVerified,
+			&l.SellerFLT, &l.IsHighValue, &l.ContactPhone, &l.ContactEmail,
+			&l.ExpiresAt, &metadataJSON, &l.CreatedAt, &l.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("listing_repo: scan listing: %w", err)
+		}
+		if imagesJSON != "" {
+			_ = json.Unmarshal([]byte(imagesJSON), &l.Images)
+		}
+		if metadataJSON != "" && metadataJSON != "{}" {
+			_ = json.Unmarshal([]byte(metadataJSON), &l.Metadata)
+		}
+		listings = append(listings, l)
+	}
+	return listings, rows.Err()
 }

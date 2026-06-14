@@ -40,6 +40,36 @@ export default function MessagesPage() {
     fetchInbox();
   }, []);
 
+  // SSE — subscribe to real-time new_message events
+  useEffect(() => {
+    let es: EventSource | null = null;
+
+    const connect = () => {
+      try {
+        es = new EventSource(API + "/events", { withCredentials: true } as any);
+        es.addEventListener("new_message", () => {
+          fetchInbox();
+          // If a conversation is open, refresh it so the new message appears
+          setSelectedConversation((conv) => {
+            if (conv) openConversation(conv);
+            return conv;
+          });
+        });
+        es.onerror = () => {
+          es?.close();
+          // Reconnect after 5s on error
+          setTimeout(connect, 5000);
+        };
+      } catch {
+        // SSE not supported or not logged in
+      }
+    };
+
+    connect();
+    return () => es?.close();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const fetchCurrentUser = async () => {
     try {
       const res = await fetch(API + "/auth/status", { credentials: "include" });
