@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+import { API } from "@/lib/api";
 
 interface Conversation {
   listingId: string;
@@ -34,10 +33,24 @@ export default function MessagesPage() {
   const [replyBody, setReplyBody] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [currentUserFlt, setCurrentUserFlt] = useState<string | null>(null);
 
   useEffect(() => {
+    fetchCurrentUser();
     fetchInbox();
   }, []);
+
+  const fetchCurrentUser = async () => {
+    try {
+      const res = await fetch(API + "/auth/status", { credentials: "include" });
+      const data = await res.json();
+      if (data.authenticated && data.identity?.flt) {
+        setCurrentUserFlt(data.identity.flt);
+      }
+    } catch {
+      // Not logged in or network error
+    }
+  };
 
   const fetchInbox = async () => {
     try {
@@ -60,6 +73,8 @@ export default function MessagesPage() {
       });
       const data = await res.json();
       setMessages(data.messages || []);
+      // Refresh inbox so unread counts update (server marks as read on conversation fetch)
+      fetchInbox();
     } catch (err) {
       console.error("Failed to fetch conversation:", err);
     }
@@ -99,6 +114,8 @@ export default function MessagesPage() {
       setSending(false);
     }
   };
+
+  const isMine = (msg: Message) => currentUserFlt !== null && msg.senderId === currentUserFlt;
 
   if (loading) {
     return <div style={{ textAlign: "center", padding: "40px", color: "#718096" }}>Loading messages...</div>;
@@ -225,12 +242,16 @@ export default function MessagesPage() {
                     marginBottom: "12px",
                     padding: "12px",
                     borderRadius: "8px",
-                    background: msg.senderId === "me" ? "#f0fff4" : "#f7fafc",
+                    background: isMine(msg) ? "#f0fff4" : "#f7fafc",
                     border: "1px solid #e2e8f0",
+                    marginLeft: isMine(msg) ? "40px" : "0",
+                    marginRight: isMine(msg) ? "0" : "40px",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                    <strong style={{ fontSize: "14px", color: "#22543d" }}>{msg.senderName}</strong>
+                    <strong style={{ fontSize: "14px", color: isMine(msg) ? "#22543d" : "#2d3748" }}>
+                      {isMine(msg) ? "You" : msg.senderName}
+                    </strong>
                     <span style={{ fontSize: "11px", color: "#a0aec0" }}>
                       {new Date(msg.createdAt).toLocaleString()}
                     </span>

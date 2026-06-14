@@ -37,7 +37,10 @@ func (r *ListingRepository) CreateListing(ctx context.Context, l *models.Listing
 		l.Currency = "NZD"
 	}
 
-	imagesJSON, _ := json.Marshal(l.Images)
+	imagesJSON, err := json.Marshal(l.Images)
+	if err != nil {
+		return fmt.Errorf("listing_repo: marshal images: %w", err)
+	}
 
 	query := `
 		INSERT INTO listings (
@@ -50,7 +53,7 @@ func (r *ListingRepository) CreateListing(ctx context.Context, l *models.Listing
 			$14, $15, $16, $17, $18, $19
 		)`
 
-	_, err := r.pool.Exec(ctx, query,
+	_, err = r.pool.Exec(ctx, query,
 		l.ID, l.UserID, l.Title, l.Description, l.Category, l.Price, l.Currency,
 		l.Location, l.Region, string(imagesJSON), l.Status, l.SellerName, l.SellerVerified,
 		l.SellerFLT, l.IsHighValue, l.ContactPhone, l.ContactEmail,
@@ -86,7 +89,7 @@ func (r *ListingRepository) GetListingByID(ctx context.Context, id uuid.UUID) (*
 		return nil, fmt.Errorf("listing_repo: get by id %s: %w", id, err)
 	}
 	if imagesJSON != "" {
-		json.Unmarshal([]byte(imagesJSON), &l.Images)
+		_ = json.Unmarshal([]byte(imagesJSON), &l.Images)
 	}
 	return l, nil
 }
@@ -175,7 +178,7 @@ func (r *ListingRepository) SearchListings(ctx context.Context, q string, catego
 			return nil, fmt.Errorf("listing_repo: scan: %w", err)
 		}
 		if imagesJSON != "" {
-			json.Unmarshal([]byte(imagesJSON), &l.Images)
+			_ = json.Unmarshal([]byte(imagesJSON), &l.Images)
 		}
 		listings = append(listings, l)
 	}
@@ -219,7 +222,7 @@ func (r *ListingRepository) GetListingsByUserID(ctx context.Context, userID stri
 			return nil, fmt.Errorf("listing_repo: scan: %w", err)
 		}
 		if imagesJSON != "" {
-			json.Unmarshal([]byte(imagesJSON), &l.Images)
+			_ = json.Unmarshal([]byte(imagesJSON), &l.Images)
 		}
 		listings = append(listings, l)
 	}
@@ -232,6 +235,37 @@ func (r *ListingRepository) UpdateListingStatus(ctx context.Context, id uuid.UUI
 	_, err := r.pool.Exec(ctx, query, status, time.Now().UTC(), id)
 	if err != nil {
 		return fmt.Errorf("listing_repo: update status: %w", err)
+	}
+	return nil
+}
+
+// UpdateListing updates editable fields of a listing (owner-scoped via user_id).
+func (r *ListingRepository) UpdateListing(ctx context.Context, l *models.Listing) error {
+	l.UpdatedAt = time.Now().UTC()
+
+	imagesJSON, err := json.Marshal(l.Images)
+	if err != nil {
+		return fmt.Errorf("listing_repo: marshal images: %w", err)
+	}
+
+	query := `
+		UPDATE listings SET
+			title = $1, description = $2, price = $3, currency = $4,
+			location = $5, region = $6, images = $7,
+			contact_phone = $8, contact_email = $9, updated_at = $10
+		WHERE id = $11 AND user_id = $12`
+
+	tag, err := r.pool.Exec(ctx, query,
+		l.Title, l.Description, l.Price, l.Currency,
+		l.Location, l.Region, string(imagesJSON),
+		l.ContactPhone, l.ContactEmail, l.UpdatedAt,
+		l.ID, l.UserID,
+	)
+	if err != nil {
+		return fmt.Errorf("listing_repo: update: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("listing_repo: listing not found or not owned by user")
 	}
 	return nil
 }

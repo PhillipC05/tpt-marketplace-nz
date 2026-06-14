@@ -6,15 +6,13 @@ WORKDIR /app
 # Install build dependencies
 RUN apk add --no-cache gcc musl-dev
 
-# Copy go module files
-COPY go.mod go.sum ./
-
-# Copy local dependencies
-COPY ../nz-common /app/../nz-common
-COPY ../realme-go /app/../realme-go
+# Copy workspace and module files for layer cache
+COPY go.work go.work.sum ./
+COPY go.mod ./
+COPY packages/realme-go/go.mod packages/realme-go/go.sum ./packages/realme-go/
 
 # Download dependencies
-RUN go mod download
+RUN go mod download all
 
 # Copy source
 COPY . .

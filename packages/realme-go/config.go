@@ -111,6 +111,11 @@ type Config struct {
 	// SessionMaxAge is how long an authenticated session lasts.
 	// Defaults to 8 hours.
 	SessionMaxAge int // seconds
+
+	// SessionSecret is the HMAC signing key for session JWT cookies.
+	// Must be at least 32 random bytes in production.
+	// If empty, EntityID is used as a fallback (only safe for dev/test).
+	SessionSecret []byte
 }
 
 // Validate returns an error if any required Config fields are missing.

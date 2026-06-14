@@ -138,6 +138,37 @@ func (s *ListingService) UpdateListingStatus(ctx context.Context, id uuid.UUID, 
 	return s.repo.UpdateListingStatus(ctx, id, status)
 }
 
+// UpdateListing updates editable fields of a listing (owner only).
+func (s *ListingService) UpdateListing(ctx context.Context, identity *realme.Identity, id uuid.UUID, req *models.ListingRequest) (*models.Listing, error) {
+	listing, err := s.repo.GetListingByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("listing: get for update: %w", err)
+	}
+	if listing == nil {
+		return nil, fmt.Errorf("listing: not found")
+	}
+	if listing.UserID != identity.FLT {
+		return nil, fmt.Errorf("listing: not authorized to update this listing")
+	}
+
+	listing.Title = req.Title
+	listing.Description = req.Description
+	listing.Price = req.Price
+	listing.Currency = req.Currency
+	listing.Location = req.Location
+	listing.Region = req.Region
+	listing.Images = req.Images
+	listing.ContactPhone = req.ContactPhone
+	listing.ContactEmail = req.ContactEmail
+
+	if err := s.repo.UpdateListing(ctx, listing); err != nil {
+		return nil, fmt.Errorf("listing: update: %w", err)
+	}
+
+	s.logger.InfoContext(ctx, "listing updated", "id", id, "userId", identity.FLT)
+	return listing, nil
+}
+
 // DeleteListing deletes a listing (owner only).
 func (s *ListingService) DeleteListing(ctx context.Context, id uuid.UUID, userID string) error {
 	listing, err := s.repo.GetListingByID(ctx, id)

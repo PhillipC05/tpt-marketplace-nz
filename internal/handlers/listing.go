@@ -20,6 +20,7 @@ type ListingServiceInterface interface {
 	SearchListings(ctx context.Context, q string, category, region string, priceMin, priceMax float64, limit, page int) (*models.ListingSearchResult, error)
 	GetListingByID(ctx context.Context, id uuid.UUID) (*models.Listing, error)
 	GetListingsByUser(ctx context.Context, userID string) ([]models.Listing, error)
+	UpdateListing(ctx context.Context, identity *realme.Identity, id uuid.UUID, req *models.ListingRequest) (*models.Listing, error)
 	UpdateListingStatus(ctx context.Context, id uuid.UUID, userID string, status models.ListingStatus) error
 	DeleteListing(ctx context.Context, id uuid.UUID, userID string) error
 	GetCategories(ctx context.Context) ([]string, error)
@@ -207,6 +208,42 @@ func (h *ListingHandler) MyListings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{"items": listings})
+}
+
+// Update handles PUT /listings/{id} — update a listing (owner only).
+func (h *ListingHandler) Update(w http.ResponseWriter, r *http.Request) {
+	identity := realme.IdentityFromContext(r.Context())
+	if identity == nil {
+		respondJSON(w, http.StatusUnauthorized, map[string]string{"error": "authentication required"})
+		return
+	}
+
+	idStr := chi.URLParam(r, "id")
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid listing id"})
+		return
+	}
+
+	var req models.ListingRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+
+	if req.Title == "" {
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": "title is required"})
+		return
+	}
+
+	listing, err := h.listingSvc.UpdateListing(r.Context(), identity, id, &req)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "update listing failed", "error", err)
+		respondJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
+	respondJSON(w, http.StatusOK, listing)
 }
 
 // GetCategories handles GET /listings/categories.

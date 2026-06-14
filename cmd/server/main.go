@@ -41,6 +41,11 @@ func main() {
 	defer pool.Close()
 
 	// RealMe provider
+	sessionSecret := []byte(getEnv("SESSION_SECRET", ""))
+	if len(sessionSecret) == 0 {
+		logger.Warn("SESSION_SECRET not set; using EntityID as JWT signing key — unsafe for production")
+	}
+
 	realMeCfg := realme.Config{
 		Environment:         realme.Environment(cfg.RealMeEnvironment),
 		CertFile:            cfg.RealMeCertFile,
@@ -53,6 +58,7 @@ func main() {
 		AllowIDPInitiated:   false,
 		SessionCookieName:   "tpt-marketplace-session",
 		SessionMaxAge:       1800, // 30 minutes in seconds
+		SessionSecret:       sessionSecret,
 	}
 
 	realMeProvider, err := realme.NewProvider(realMeCfg)
@@ -111,7 +117,7 @@ func main() {
 		r.Get("/callback", authHandler.Callback)
 		r.Get("/logout", authHandler.Logout)
 		r.Get("/metadata", authHandler.Metadata)
-		r.With(realMeProvider.RequireLogin()).Get("/status", authHandler.Status)
+		r.With(realMeProvider.OptionalLogin()).Get("/status", authHandler.Status)
 	})
 
 	// Public listing routes (no auth required for browsing)
@@ -130,6 +136,7 @@ func main() {
 		// Owner-only actions
 		r.Group(func(r chi.Router) {
 			r.Use(realMeProvider.RequireLogin())
+			r.Put("/{id}", listingHandler.Update)
 			r.Put("/{id}/status", listingHandler.UpdateStatus)
 			r.Delete("/{id}", listingHandler.Delete)
 		})

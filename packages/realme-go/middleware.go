@@ -60,6 +60,24 @@ func (p *Provider) requireAssuranceLevel(required AssuranceLevel, redirectTo str
 	}
 }
 
+// OptionalLogin returns middleware that injects identity into context if a
+// valid session exists, but does NOT redirect unauthenticated requests.
+// Use this for endpoints that work for both authenticated and anonymous users.
+func (p *Provider) OptionalLogin() func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			session, err := p.store.GetSession(r)
+			if err == nil && session != nil {
+				if identity, ok := session.(*Identity); ok {
+					ctx := context.WithValue(r.Context(), identityContextKey, identity)
+					r = r.WithContext(ctx)
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 func (p *Provider) redirectToLogin(w http.ResponseWriter, r *http.Request, loginPath string) {
 	returnURL := r.URL.RequestURI()
 	target := loginPath + "?return=" + url.QueryEscape(returnURL)

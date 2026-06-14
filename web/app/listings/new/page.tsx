@@ -1,18 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { API } from "@/lib/api";
+import { CATEGORIES } from "@/lib/categories";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-
-const CATEGORIES = [
-  { value: "vehicles", label: "Vehicles", highValue: true },
-  { value: "property", label: "Property", highValue: true },
-  { value: "electronics", label: "Electronics", highValue: false },
-  { value: "services", label: "Services", highValue: true },
-  { value: "agriculture", label: "Agriculture", highValue: false },
-  { value: "jobs", label: "Jobs", highValue: false },
-  { value: "other", label: "Other", highValue: false },
+const NZ_REGIONS = [
+  "Northland", "Auckland", "Waikato", "Bay of Plenty", "Gisborne",
+  "Hawke's Bay", "Taranaki", "Manawatu-Whanganui", "Wellington",
+  "Tasman", "Nelson", "Marlborough", "West Coast", "Canterbury",
+  "Otago", "Southland",
 ];
+
+const MAX_IMAGES = 5;
 
 export default function CreateListingPage() {
   const [title, setTitle] = useState("");
@@ -24,6 +23,7 @@ export default function CreateListingPage() {
   const [region, setRegion] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [imageUrls, setImageUrls] = useState<string[]>([""]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -31,11 +31,29 @@ export default function CreateListingPage() {
   const selectedCategory = CATEGORIES.find((c) => c.value === category);
   const needsVerification = selectedCategory?.highValue;
 
+  const updateImageUrl = (index: number, value: string) => {
+    setImageUrls((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+  };
+
+  const addImageField = () => {
+    if (imageUrls.length < MAX_IMAGES) setImageUrls((prev) => [...prev, ""]);
+  };
+
+  const removeImageField = (index: number) => {
+    setImageUrls((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setError("");
     setSuccess("");
+
+    const images = imageUrls.map((u) => u.trim()).filter(Boolean);
 
     try {
       const res = await fetch(API + "/listings", {
@@ -52,7 +70,7 @@ export default function CreateListingPage() {
           region,
           contactPhone: contactPhone || undefined,
           contactEmail: contactEmail || undefined,
-          images: [],
+          images,
         }),
       });
 
@@ -63,7 +81,6 @@ export default function CreateListingPage() {
 
       const listing = await res.json();
       setSuccess("Listing created successfully!");
-      // Reset form
       setTitle("");
       setDescription("");
       setCategory("");
@@ -72,11 +89,33 @@ export default function CreateListingPage() {
       setRegion("");
       setContactPhone("");
       setContactEmail("");
+      setImageUrls([""]);
+
+      setTimeout(() => {
+        window.location.href = "/listings/" + listing.id;
+      }, 1200);
     } catch (err: any) {
       setError(err.message || "Failed to create listing. Make sure you are logged in via RealMe.");
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const inputStyle = {
+    width: "100%",
+    padding: "10px 14px",
+    border: "1px solid #e2e8f0",
+    borderRadius: "6px",
+    fontSize: "14px",
+    boxSizing: "border-box" as const,
+  };
+
+  const labelStyle = {
+    display: "block" as const,
+    fontSize: "14px",
+    fontWeight: 600 as const,
+    marginBottom: "6px",
+    color: "#4a5568",
   };
 
   return (
@@ -88,130 +127,74 @@ export default function CreateListingPage() {
       </p>
 
       {needsVerification && (
-        <div style={{
-          background: "#f0fff4",
-          border: "1px solid #c6f6d5",
-          borderRadius: "8px",
-          padding: "12px 16px",
-          marginBottom: "20px",
-          fontSize: "13px",
-          color: "#22543d",
-        }}>
-          ✓ You selected "{selectedCategory?.label}" — this is a high-value category.
+        <div style={{ background: "#f0fff4", border: "1px solid #c6f6d5", borderRadius: "8px", padding: "12px 16px", marginBottom: "20px", fontSize: "13px", color: "#22543d" }}>
+          ✓ You selected &ldquo;{selectedCategory?.label}&rdquo; — this is a high-value category.
           Only verified RealMe users can create listings in this category.
         </div>
       )}
 
       {error && (
-        <div style={{
-          background: "#fff5f5",
-          border: "1px solid #fed7d7",
-          borderRadius: "8px",
-          padding: "12px 16px",
-          marginBottom: "16px",
-          color: "#c53030",
-          fontSize: "14px",
-        }}>
+        <div style={{ background: "#fff5f5", border: "1px solid #fed7d7", borderRadius: "8px", padding: "12px 16px", marginBottom: "16px", color: "#c53030", fontSize: "14px" }}>
           {error}
         </div>
       )}
 
       {success && (
-        <div style={{
-          background: "#f0fff4",
-          border: "1px solid #c6f6d5",
-          borderRadius: "8px",
-          padding: "12px 16px",
-          marginBottom: "16px",
-          color: "#22543d",
-          fontSize: "14px",
-        }}>
-          {success}
+        <div style={{ background: "#f0fff4", border: "1px solid #c6f6d5", borderRadius: "8px", padding: "12px 16px", marginBottom: "16px", color: "#22543d", fontSize: "14px" }}>
+          {success} Redirecting to your listing...
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{
-        background: "white",
-        border: "1px solid #e2e8f0",
-        borderRadius: "8px",
-        padding: "24px",
-      }}>
+      <form onSubmit={handleSubmit} style={{ background: "white", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "24px" }}>
         <div style={{ marginBottom: "16px" }}>
-          <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-            Title *
-          </label>
+          <label style={labelStyle}>Title *</label>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
+            maxLength={200}
             placeholder="e.g. 2020 Toyota Corolla GX"
-            style={{
-              width: "100%",
-              padding: "10px 14px",
-              border: "1px solid #e2e8f0",
-              borderRadius: "6px",
-              fontSize: "14px",
-              boxSizing: "border-box",
-            }}
+            style={inputStyle}
           />
         </div>
 
         <div style={{ marginBottom: "16px" }}>
-          <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-            Description *
-          </label>
+          <label style={labelStyle}>Description *</label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             required
+            maxLength={5000}
             placeholder="Describe your item or service in detail..."
             rows={4}
-            style={{
-              width: "100%",
-              padding: "10px 14px",
-              border: "1px solid #e2e8f0",
-              borderRadius: "6px",
-              fontSize: "14px",
-              fontFamily: "inherit",
-              resize: "vertical",
-              boxSizing: "border-box",
-            }}
+            style={{ ...inputStyle, fontFamily: "inherit", resize: "vertical" }}
           />
+          <div style={{ fontSize: "12px", color: "#a0aec0", textAlign: "right", marginTop: "4px" }}>
+            {description.length}/5000
+          </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
           <div>
-            <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-              Category *
-            </label>
+            <label style={labelStyle}>Category *</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               required
-              style={{
-                width: "100%",
-                padding: "10px 14px",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                fontSize: "14px",
-                background: "white",
-                boxSizing: "border-box",
-              }}
+              style={{ ...inputStyle, background: "white" }}
             >
               <option value="">Select category</option>
               {CATEGORIES.map((cat) => (
                 <option key={cat.value} value={cat.value}>
-                  {cat.label}{cat.highValue ? " (Verified Required)" : ""}
+                  {cat.icon} {cat.label}{cat.highValue ? " (Verified Required)" : ""}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-              Price
-            </label>
+            <label style={labelStyle}>Price</label>
             <div style={{ display: "flex", gap: "8px" }}>
               <input
                 type="number"
@@ -219,25 +202,14 @@ export default function CreateListingPage() {
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="0.00"
                 min="0"
+                max="99999999"
                 step="0.01"
-                style={{
-                  flex: 1,
-                  padding: "10px 14px",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                }}
+                style={{ flex: 1, padding: "10px 14px", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "14px" }}
               />
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                style={{
-                  padding: "10px 14px",
-                  border: "1px solid #e2e8f0",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  background: "white",
-                }}
+                style={{ padding: "10px 14px", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "14px", background: "white" }}
               >
                 <option value="NZD">NZD</option>
                 <option value="AUD">AUD</option>
@@ -249,88 +221,83 @@ export default function CreateListingPage() {
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
           <div>
-            <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-              Location
-            </label>
+            <label style={labelStyle}>Location</label>
             <input
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="e.g. 123 Queen Street"
-              style={{
-                width: "100%",
-                padding: "10px 14px",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                fontSize: "14px",
-                boxSizing: "border-box",
-              }}
+              maxLength={200}
+              style={inputStyle}
             />
           </div>
-
           <div>
-            <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-              Region
-            </label>
+            <label style={labelStyle}>Region</label>
             <select
               value={region}
               onChange={(e) => setRegion(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "10px 14px",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                fontSize: "14px",
-                background: "white",
-                boxSizing: "border-box",
-              }}
+              style={{ ...inputStyle, background: "white" }}
             >
               <option value="">Select region</option>
-              {["Northland", "Auckland", "Waikato", "Bay of Plenty", "Gisborne", "Hawke's Bay", "Taranaki", "Manawatu-Whanganui", "Wellington", "Tasman", "Nelson", "Marlborough", "West Coast", "Canterbury", "Otago", "Southland"].map((r) => (
+              {NZ_REGIONS.map((r) => (
                 <option key={r} value={r}>{r}</option>
               ))}
             </select>
           </div>
         </div>
 
+        <div style={{ marginBottom: "16px" }}>
+          <label style={labelStyle}>Images (paste URLs, up to {MAX_IMAGES})</label>
+          {imageUrls.map((url, i) => (
+            <div key={i} style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
+              <input
+                type="url"
+                value={url}
+                onChange={(e) => updateImageUrl(i, e.target.value)}
+                placeholder="https://example.com/photo.jpg"
+                style={{ flex: 1, padding: "10px 14px", border: "1px solid #e2e8f0", borderRadius: "6px", fontSize: "14px" }}
+              />
+              {imageUrls.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => removeImageField(i)}
+                  style={{ padding: "10px 14px", border: "1px solid #e2e8f0", borderRadius: "6px", background: "#fff5f5", color: "#c53030", cursor: "pointer", fontSize: "14px" }}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ))}
+          {imageUrls.length < MAX_IMAGES && (
+            <button
+              type="button"
+              onClick={addImageField}
+              style={{ background: "none", border: "1px dashed #e2e8f0", borderRadius: "6px", color: "#718096", cursor: "pointer", fontSize: "13px", padding: "8px 16px", width: "100%" }}
+            >
+              + Add another image URL
+            </button>
+          )}
+        </div>
+
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "24px" }}>
           <div>
-            <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-              Contact Phone
-            </label>
+            <label style={labelStyle}>Contact Phone</label>
             <input
               type="tel"
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="+64 21 123 4567"
-              style={{
-                width: "100%",
-                padding: "10px 14px",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                fontSize: "14px",
-                boxSizing: "border-box",
-              }}
+              style={inputStyle}
             />
           </div>
-
           <div>
-            <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px", color: "#4a5568" }}>
-              Contact Email
-            </label>
+            <label style={labelStyle}>Contact Email</label>
             <input
               type="email"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
               placeholder="you@example.com"
-              style={{
-                width: "100%",
-                padding: "10px 14px",
-                border: "1px solid #e2e8f0",
-                borderRadius: "6px",
-                fontSize: "14px",
-                boxSizing: "border-box",
-              }}
+              style={inputStyle}
             />
           </div>
         </div>

@@ -1,6 +1,6 @@
-export default function HomePage() {
-  const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+import { CATEGORIES } from "@/lib/categories";
 
+export default function HomePage() {
   return (
     <div>
       <section style={{
@@ -58,18 +58,10 @@ export default function HomePage() {
           gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
           gap: "16px",
         }}>
-          {[
-            { name: "Vehicles", icon: "🚗", desc: "Cars, trucks, motorcycles", verified: true },
-            { name: "Property", icon: "🏠", desc: "Homes, rentals, land", verified: true },
-            { name: "Electronics", icon: "💻", desc: "Phones, computers, gadgets" },
-            { name: "Services", icon: "🔧", desc: "Trades, professional services", verified: true },
-            { name: "Agriculture", icon: "🌾", desc: "Farming, livestock, equipment" },
-            { name: "Jobs", icon: "💼", desc: "Employment opportunities" },
-            { name: "Other", icon: "📦", desc: "General goods and items" },
-          ].map((cat) => (
+          {CATEGORIES.map((cat) => (
             <a
-              key={cat.name}
-              href={"/listings?category=" + cat.name.toLowerCase()}
+              key={cat.value}
+              href={"/listings?category=" + cat.value}
               style={{
                 background: "#f7fafc",
                 border: "1px solid #e2e8f0",
@@ -79,15 +71,17 @@ export default function HomePage() {
                 color: "inherit",
                 transition: "box-shadow 0.2s",
               }}
-              onMouseOver={(e) => e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.1)"}
-              onMouseOut={(e) => e.currentTarget.style.boxShadow = "none"}
+              onMouseOver={(e) => (e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.1)")}
+              onMouseOut={(e) => (e.currentTarget.style.boxShadow = "none")}
             >
               <div style={{ fontSize: "32px", marginBottom: "8px" }}>{cat.icon}</div>
               <div style={{ fontWeight: "bold", marginBottom: "4px" }}>
-                {cat.name}
-                {cat.verified && <span style={{ color: "#38a169", marginLeft: "6px", fontSize: "12px" }}>✓ Verified Required</span>}
+                {cat.label}
+                {cat.highValue && (
+                  <span style={{ color: "#38a169", marginLeft: "6px", fontSize: "12px" }}>✓ Verified Required</span>
+                )}
               </div>
-              <div style={{ fontSize: "13px", color: "#718096" }}>{cat.desc}</div>
+              <div style={{ fontSize: "13px", color: "#718096" }}>{cat.description}</div>
             </a>
           ))}
         </div>

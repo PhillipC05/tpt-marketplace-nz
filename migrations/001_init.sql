@@ -5,6 +5,7 @@ SET search_path TO marketplace;
 -- Requires: UUID extension (pgcrypto for gen_random_uuid, but we use app-level UUIDs).
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
 -- Listings: the core marketplace entity
 CREATE TABLE IF NOT EXISTS listings (
@@ -70,6 +71,15 @@ CREATE TABLE IF NOT EXISTS reviews (
 
 CREATE INDEX IF NOT EXISTS idx_reviews_listing_id ON reviews(listing_id);
 CREATE INDEX IF NOT EXISTS idx_reviews_author_id ON reviews(author_id);
+
+-- Constraints
+ALTER TABLE listings ADD CONSTRAINT IF NOT EXISTS check_listing_price CHECK (price >= 0);
+ALTER TABLE reviews ADD CONSTRAINT IF NOT EXISTS unique_author_listing UNIQUE (author_id, listing_id);
+ALTER TABLE messages ADD CONSTRAINT IF NOT EXISTS check_message_no_self_send CHECK (sender_id <> receiver_id);
+
+-- Composite indexes for common access patterns
+CREATE INDEX IF NOT EXISTS idx_listings_seller_status ON listings(seller_flt, status);
+CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(receiver_id, is_read) WHERE is_read = false;
 
 -- Seed initial categories
 INSERT INTO listings (id, user_id, title, description, category, price, currency, status, seller_name, seller_verified, created_at, updated_at)

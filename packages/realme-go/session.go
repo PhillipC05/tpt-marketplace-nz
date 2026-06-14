@@ -50,11 +50,15 @@ type cookieSessionStore struct {
 }
 
 func newCookieSessionStore(cfg Config) *cookieSessionStore {
-	// Derive a signing key from the entity ID for the dev/test case.
-	// In production, set an explicit SESSION_SECRET environment variable.
+	sigKey := cfg.SessionSecret
+	if len(sigKey) == 0 {
+		// Fall back to EntityID for dev/test environments only.
+		// In production, set SESSION_SECRET to a random 32+ byte value.
+		sigKey = []byte(cfg.EntityID)
+	}
 	return &cookieSessionStore{
 		cfg:    cfg,
-		sigKey: []byte(cfg.EntityID),
+		sigKey: sigKey,
 	}
 }
 

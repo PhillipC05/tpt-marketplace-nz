@@ -1,37 +1,41 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import ListingCard from "../../components/ListingCard";
+import { API } from "@/lib/api";
+import { CATEGORIES } from "@/lib/categories";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+const NZ_REGIONS = [
+  "Northland", "Auckland", "Waikato", "Bay of Plenty", "Gisborne",
+  "Hawke's Bay", "Taranaki", "Manawatu-Whanganui", "Wellington",
+  "Tasman", "Nelson", "Marlborough", "West Coast", "Canterbury",
+  "Otago", "Southland",
+];
 
 export default function ListingsPage() {
   const [listings, setListings] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
-  const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedRegion, setSelectedRegion] = useState("");
   const [priceMin, setPriceMin] = useState("");
   const [priceMax, setPriceMax] = useState("");
   const [page, setPage] = useState(1);
-  const [limit] = useState(20);
+  const limit = 20;
 
+  // Debounce search text so we don't fire on every keystroke
   useEffect(() => {
-    fetchListings();
-    fetchCategories();
-  }, []);
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 400);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
 
-  useEffect(() => {
-    fetchListings();
-  }, [page, selectedCategory, selectedRegion]);
-
-  const fetchListings = async () => {
+  const fetchListings = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (searchTerm) params.set("q", searchTerm);
+      if (debouncedSearch) params.set("q", debouncedSearch);
       if (selectedCategory) params.set("category", selectedCategory);
       if (selectedRegion) params.set("region", selectedRegion);
       if (priceMin) params.set("priceMin", priceMin);
@@ -48,22 +52,16 @@ export default function ListingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [debouncedSearch, selectedCategory, selectedRegion, priceMin, priceMax, page]);
 
-  const fetchCategories = async () => {
-    try {
-      const res = await fetch(API + "/listings/categories");
-      const data = await res.json();
-      setCategories(data.categories || []);
-    } catch (err) {
-      console.error("Failed to fetch categories:", err);
-    }
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
+  useEffect(() => {
     fetchListings();
+  }, [fetchListings]);
+
+  // Reset to page 1 when any filter changes
+  const setFilter = (setter: (v: string) => void) => (v: string) => {
+    setter(v);
+    setPage(1);
   };
 
   const totalPages = Math.ceil(total / limit);
@@ -73,19 +71,19 @@ export default function ListingsPage() {
       <h1 style={{ fontSize: "28px", marginBottom: "20px" }}>Browse Listings</h1>
 
       {/* Search and Filters */}
-      <form onSubmit={handleSearch} style={{
+      <div style={{
         background: "white",
         border: "1px solid #e2e8f0",
         borderRadius: "8px",
         padding: "20px",
         marginBottom: "24px",
       }}>
-        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "12px" }}>
+        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
           <input
             type="text"
             placeholder="Search listings..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
             style={{
               flex: 1,
               minWidth: "200px",
@@ -97,7 +95,7 @@ export default function ListingsPage() {
           />
           <select
             value={selectedCategory}
-            onChange={(e) => { setSelectedCategory(e.target.value); setPage(1); }}
+            onChange={(e) => setFilter(setSelectedCategory)(e.target.value)}
             style={{
               padding: "10px 14px",
               border: "1px solid #e2e8f0",
@@ -107,15 +105,32 @@ export default function ListingsPage() {
             }}
           >
             <option value="">All Categories</option>
-            {["vehicles", "property", "electronics", "services", "agriculture", "jobs", "other"].map((cat) => (
-              <option key={cat} value={cat}>{cat.charAt(0).toUpperCase() + cat.slice(1)}</option>
+            {CATEGORIES.map((cat) => (
+              <option key={cat.value} value={cat.value}>{cat.label}</option>
+            ))}
+          </select>
+          <select
+            value={selectedRegion}
+            onChange={(e) => setFilter(setSelectedRegion)(e.target.value)}
+            style={{
+              padding: "10px 14px",
+              border: "1px solid #e2e8f0",
+              borderRadius: "6px",
+              fontSize: "14px",
+              background: "white",
+            }}
+          >
+            <option value="">All Regions</option>
+            {NZ_REGIONS.map((r) => (
+              <option key={r} value={r}>{r}</option>
             ))}
           </select>
           <input
             type="number"
             placeholder="Min price"
             value={priceMin}
-            onChange={(e) => setPriceMin(e.target.value)}
+            onChange={(e) => { setPriceMin(e.target.value); setPage(1); }}
+            min="0"
             style={{
               width: "120px",
               padding: "10px 14px",
@@ -128,7 +143,8 @@ export default function ListingsPage() {
             type="number"
             placeholder="Max price"
             value={priceMax}
-            onChange={(e) => setPriceMax(e.target.value)}
+            onChange={(e) => { setPriceMax(e.target.value); setPage(1); }}
+            min="0"
             style={{
               width: "120px",
               padding: "10px 14px",
@@ -137,19 +153,26 @@ export default function ListingsPage() {
               fontSize: "14px",
             }}
           />
-          <button type="submit" style={{
-            background: "#22543d",
-            color: "white",
-            padding: "10px 20px",
-            border: "none",
-            borderRadius: "6px",
-            fontSize: "14px",
-            cursor: "pointer",
-          }}>
-            Search
-          </button>
         </div>
-      </form>
+        {(debouncedSearch || selectedCategory || selectedRegion || priceMin || priceMax) && (
+          <div style={{ marginTop: "10px", fontSize: "13px", color: "#718096" }}>
+            Filtering by:{" "}
+            {[
+              debouncedSearch && `"${debouncedSearch}"`,
+              selectedCategory && `category: ${selectedCategory}`,
+              selectedRegion && `region: ${selectedRegion}`,
+              priceMin && `min $${priceMin}`,
+              priceMax && `max $${priceMax}`,
+            ].filter(Boolean).join(" · ")}
+            <button
+              onClick={() => { setSearchTerm(""); setDebouncedSearch(""); setSelectedCategory(""); setSelectedRegion(""); setPriceMin(""); setPriceMax(""); setPage(1); }}
+              style={{ marginLeft: "8px", background: "none", border: "none", color: "#22543d", cursor: "pointer", fontSize: "13px", textDecoration: "underline", padding: 0 }}
+            >
+              Clear all
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Results */}
       {loading ? (
@@ -182,14 +205,8 @@ export default function ListingsPage() {
             ))}
           </div>
 
-          {/* Pagination */}
           {totalPages > 1 && (
-            <div style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: "8px",
-              marginTop: "24px",
-            }}>
+            <div style={{ display: "flex", justifyContent: "center", gap: "8px", marginTop: "24px" }}>
               <button
                 onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}

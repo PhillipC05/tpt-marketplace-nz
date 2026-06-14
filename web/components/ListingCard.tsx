@@ -1,5 +1,7 @@
 "use client";
 
+import { getCategoryIcon } from "@/lib/categories";
+
 interface Listing {
   id: string;
   title: string;
@@ -36,6 +38,8 @@ export default function ListingCard({ listing }: { listing: Listing }) {
     return Math.floor(diffDays / 30) + " months ago";
   };
 
+  const hasImage = listing.images?.length > 0;
+
   return (
     <a
       href={"/listings/" + listing.id}
@@ -49,8 +53,8 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         color: "inherit",
         transition: "box-shadow 0.2s",
       }}
-      onMouseOver={(e) => e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.1)"}
-      onMouseOut={(e) => e.currentTarget.style.boxShadow = "none"}
+      onMouseOver={(e) => (e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.1)")}
+      onMouseOut={(e) => (e.currentTarget.style.boxShadow = "none")}
     >
       <div style={{
         height: "160px",
@@ -61,7 +65,7 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         fontSize: "48px",
         color: "#a0aec0",
       }}>
-        {listing.images && listing.images.length > 0 ? (
+        {hasImage ? (
           <img src={listing.images[0]} alt={listing.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         ) : (
           getCategoryIcon(listing.category)
@@ -77,7 +81,16 @@ export default function ListingCard({ listing }: { listing: Listing }) {
           </div>
         </div>
         <h3 style={{ margin: "0 0 8px 0", fontSize: "16px", lineHeight: "1.3" }}>{listing.title}</h3>
-        <p style={{ margin: "0 0 12px 0", fontSize: "13px", color: "#718096", lineHeight: "1.4", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+        <p style={{
+          margin: "0 0 12px 0",
+          fontSize: "13px",
+          color: "#718096",
+          lineHeight: "1.4",
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
+        }}>
           {listing.description}
         </p>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", color: "#a0aec0" }}>
@@ -90,17 +103,4 @@ export default function ListingCard({ listing }: { listing: Listing }) {
       </div>
     </a>
   );
-}
-
-function getCategoryIcon(category: string): string {
-  const icons: Record<string, string> = {
-    vehicles: "🚗",
-    property: "🏠",
-    electronics: "💻",
-    services: "🔧",
-    agriculture: "🌾",
-    jobs: "💼",
-    other: "📦",
-  };
-  return icons[category] || "📦";
 }
